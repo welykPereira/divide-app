@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Divide - Gestão de Assinaturas</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4F46E5">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8F9FA;
+            color: #1A1A1A;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #E5E7EB;
+            border-radius: 10px;
+        }
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(4px);
+        }
+        .hidden {
+            display: none;
+        }
+        /* PWA Install Banner */
+        #install-banner {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            width: calc(100% - 48px);
+            max-width: 400px;
+        }
+    </style>
+</head>
+<body class="selection:bg-indigo-100">
+
+    <!-- PWA Install Banner (Hidden by default) -->
+    <div id="install-banner" class="hidden">
+        <div class="bg-zinc-900 text-white p-5 rounded-[32px] shadow-2xl flex items-center justify-between gap-4 border border-white/10">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shrink-0">
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-black leading-tight">Instalar Divide</p>
+                    <p class="text-[10px] text-zinc-400 font-medium">Acesse direto da sua tela inicial</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="dismissInstall()" class="p-2 text-zinc-500 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <button onclick="triggerInstall()" class="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-xl text-xs font-black transition-all active:scale-95">
+                    Instalar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-zinc-100">
+        <div class="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Logo "Divide" -->
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200 relative overflow-hidden">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" y1="12" x2="20" y2="12"></line>
+                        <circle cx="12" cy="7" r="1" fill="currentColor"></circle>
+                        <circle cx="12" cy="17" r="1" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <span class="text-xl font-black tracking-tighter">Divide</span>
+            </div>
+            <button onclick="openModal()" class="bg-zinc-900 hover:bg-zinc-800 text-white px-5 py-2.5 rounded-2xl text-sm font-bold transition-all active:scale-95 flex items-center gap-2">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                Adicionar
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-4xl mx-auto px-6 py-12">
+        <!-- Header -->
+        <div class="mb-12">
+            <h1 class="text-5xl font-black tracking-tight mb-3">Minhas Assinaturas</h1>
+            <p class="text-zinc-500 font-medium text-lg">Gerencie divisões de custos de forma inteligente.</p>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-14">
+            <div class="bg-white p-7 rounded-[32px] border border-zinc-100 shadow-sm">
+                <p class="text-[11px] font-black text-zinc-400 uppercase tracking-widest mb-1">Total Mensal</p>
+                <h3 class="text-3xl font-black" id="stat-total">R$ 0,00</h3>
+            </div>
+            <div class="bg-white p-7 rounded-[32px] border border-zinc-100 shadow-sm">
+                <p class="text-[11px] font-black text-emerald-500 uppercase tracking-widest mb-1">A Receber</p>
+                <h3 class="text-3xl font-black text-emerald-600" id="stat-recoverable">R$ 0,00</h3>
+            </div>
+            <div class="bg-white p-7 rounded-[32px] border border-indigo-100 shadow-sm bg-indigo-50/30">
+                <p class="text-[11px] font-black text-indigo-500 uppercase tracking-widest mb-1">Seu Custo</p>
+                <h3 class="text-3xl font-black text-indigo-600" id="stat-net">R$ 0,00</h3>
+            </div>
+        </div>
+
+        <!-- List Container -->
+        <div id="subscriptions-list" class="space-y-4">
+            <!-- Items will be injected here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden text-center py-32 bg-white rounded-[40px] border border-zinc-100">
+            <div class="w-20 h-20 bg-zinc-50 rounded-full flex items-center justify-center mx-auto mb-5 text-zinc-300">
+                <i data-lucide="image" class="w-10 h-10"></i>
+            </div>
+            <h4 class="text-zinc-900 text-xl font-black">Nenhuma assinatura</h4>
+            <p class="text-zinc-400 font-medium mt-2">Comece adicionando seu primeiro serviço acima.</p>
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div id="modal" class="fixed inset-0 z-50 flex items-center justify-center p-6 hidden">
+        <div class="absolute inset-0 modal-backdrop" onclick="closeModal()"></div>
+        <div class="relative w-full max-w-md bg-white rounded-[48px] shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="px-10 pt-10 pb-4 flex items-center justify-between">
+                <h3 id="modal-title" class="text-3xl font-black tracking-tight">Novo Serviço</h3>
+                <button onclick="closeModal()" class="p-2 hover:bg-zinc-50 rounded-full text-zinc-400">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <div class="px-10 pb-10 space-y-7 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                <div class="space-y-5">
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-black text-zinc-400 uppercase tracking-widest ml-1">Nome do Serviço</label>
+                        <input id="sub-name" type="text" placeholder="Netflix, Spotify..." class="w-full px-6 py-4 bg-zinc-50 border-none rounded-[24px] focus:ring-2 focus:ring-indigo-500/10 transition-all font-bold placeholder:text-zinc-300">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <label class="text-[11px] font-black text-zinc-400 uppercase tracking-widest ml-1">Valor (R$)</label>
+                            <input id="sub-price" type="number" step="0.01" placeholder="0.00" class="w-full px-6 py-4 bg-zinc-50 border-none rounded-[24px] focus:ring-2 focus:ring-indigo-500/10 transition-all font-bold placeholder:text-zinc-300">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[11px] font-black text-zinc-400 uppercase tracking-widest ml-1">Categoria</label>
+                            <select id="sub-category" class="w-full px-6 py-4 bg-zinc-50 border-none rounded-[24px] focus:ring-2 focus:ring-indigo-500/10 transition-all font-bold appearance-none">
+                                <option value="Streaming">Streaming</option>
+                                <option value="Música">Música</option>
+                                <option value="Jogos">Jogos</option>
+                                <option value="Trabalho">Trabalho</option>
+                                <option value="Educação">Educação</option>
+                                <option value="Outros">Outros</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-black text-zinc-400 uppercase tracking-widest ml-1">Logo do Serviço</label>
+                        <div class="flex items-center gap-4">
+                            <div id="logo-preview-container" class="w-16 h-16 bg-zinc-50 rounded-2xl overflow-hidden flex items-center justify-center border border-zinc-100 shrink-0 p-2">
+                                <i data-lucide="image" class="w-7 h-7 text-zinc-300"></i>
+                            </div>
+                            <div class="flex-1 space-y-2">
+                                <label class="block w-full px-6 py-3 bg-zinc-100 hover:bg-zinc-200 rounded-[20px] font-black text-xs uppercase tracking-widest transition-all text-center cursor-pointer">
+                                    <span>Upload Imagem</span>
+                                    <input id="sub-logo-file" type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                                </label>
+                                <input id="sub-logo" type="url" placeholder="Ou cole a URL aqui..." class="w-full px-5 py-2 bg-zinc-50 border-none rounded-[16px] focus:ring-2 focus:ring-indigo-500/10 transition-all font-bold placeholder:text-zinc-300 text-[10px]" oninput="handleLogoUrlInput(event)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <label class="text-[11px] font-black text-zinc-400 uppercase tracking-widest ml-1">Dependentes</label>
+                    <div class="flex gap-2">
+                        <input id="dep-name" type="text" placeholder="Nome..." class="flex-1 px-6 py-4 bg-zinc-50 border-none rounded-[24px] focus:ring-2 focus:ring-indigo-500/10 transition-all font-bold placeholder:text-zinc-300">
+                        <button onclick="addDependent()" class="px-6 bg-zinc-100 hover:bg-zinc-200 rounded-[24px] font-black text-xs uppercase tracking-widest transition-all">Add</button>
+                    </div>
+                    <div id="dependents-tags" class="flex flex-wrap gap-2 pt-1">
+                        <!-- Tags will be injected here -->
+                    </div>
+                </div>
+
+                <button id="save-btn" onclick="saveSubscription()" class="w-full py-6 bg-indigo-600 text-white rounded-[32px] font-black text-xl hover:bg-indigo-700 transition-all shadow-2xl shadow-indigo-100 mt-4">
+                    Salvar Assinatura
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let subscriptions = JSON.parse(localStorage.getItem('divide_data')) || [];
+        let editingId = null;
+        let tempDependents = [];
+
+        // Initialize Lucide
+        lucide.createIcons();
+
+        // UI Elements
+        const listContainer = document.getElementById('subscriptions-list');
+        const emptyState = document.getElementById('empty-state');
+        const modal = document.getElementById('modal');
+        const subName = document.getElementById('sub-name');
+        const subPrice = document.getElementById('sub-price');
+        const subCategory = document.getElementById('sub-category');
+        const subLogo = document.getElementById('sub-logo');
+        const depName = document.getElementById('dep-name');
+        const depTags = document.getElementById('dependents-tags');
+        const modalTitle = document.getElementById('modal-title');
+        const logoPreviewContainer = document.getElementById('logo-preview-container');
+
+        let currentLogoData = '';
+        let initialState = null;
+
+        function getFormState() {
+            return JSON.stringify({
+                name: subName.value.trim(),
+                price: subPrice.value,
+                category: subCategory.value,
+                logo: currentLogoData,
+                dependents: tempDependents
+            });
+        }
+
+        function updateLogoPreview(url) {
+            if (url) {
+                logoPreviewContainer.innerHTML = `<img src="${url}" class="w-full h-full object-contain" onerror="this.src='https://ui-avatars.com/api/?name=Logo&background=random'">`;
+            } else {
+                logoPreviewContainer.innerHTML = `<i data-lucide="image" class="w-7 h-7 text-zinc-300"></i>`;
+                lucide.createIcons();
+            }
+            currentLogoData = url;
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const base64 = e.target.result;
+                    subLogo.value = ''; // Clear URL input
+                    updateLogoPreview(base64);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function handleLogoUrlInput(event) {
+            const url = event.target.value.trim();
+            document.getElementById('sub-logo-file').value = ''; // Clear file input
+            updateLogoPreview(url);
+        }
+
+        function updateStats() {
+            const total = subscriptions.reduce((acc, s) => acc + parseFloat(s.price), 0);
+            const recoverable = subscriptions.reduce((acc, s) => {
+                const perPerson = s.price / (s.dependents.length + 1);
+                return acc + (perPerson * s.dependents.length);
+            }, 0);
+            const net = total - recoverable;
+
+            document.getElementById('stat-total').innerText = `R$ ${total.toFixed(2)}`;
+            document.getElementById('stat-recoverable').innerText = `R$ ${recoverable.toFixed(2)}`;
+            document.getElementById('stat-net').innerText = `R$ ${net.toFixed(2)}`;
+        }
+
+        function renderList() {
+            listContainer.innerHTML = '';
+            if (subscriptions.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                subscriptions.forEach(sub => {
+                    const splitCount = sub.dependents.length + 1;
+                    const perPerson = sub.price / splitCount;
+                    
+                    const item = document.createElement('div');
+                    item.className = 'bg-white p-5 rounded-[32px] border border-zinc-100 hover:border-indigo-200 transition-all group flex flex-col sm:flex-row sm:items-center gap-5';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-5 flex-1">
+                            <div class="w-16 h-16 bg-white rounded-[24px] overflow-hidden flex items-center justify-center border border-zinc-100 shrink-0 p-2">
+                                ${sub.logoUrl ? 
+                                    `<img src="${sub.logoUrl}" alt="${sub.name}" class="w-full h-full object-contain" referrerPolicy="no-referrer" onerror="this.src='https://ui-avatars.com/api/?name=${sub.name}&background=random'">` : 
+                                    `<i data-lucide="image" class="w-7 h-7 text-zinc-300"></i>`
+                                }
+                            </div>
+                            <div>
+                                <h4 class="font-black text-xl leading-tight">${sub.name}</h4>
+                                <p class="text-[10px] font-black text-zinc-400 uppercase tracking-widest mt-0.5">${sub.category}</p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-8 sm:gap-12">
+                            <div class="flex flex-col">
+                                <span class="text-[10px] font-black text-zinc-300 uppercase tracking-widest">Total</span>
+                                <span class="font-bold text-zinc-900">R$ ${parseFloat(sub.price).toFixed(2)}</span>
+                            </div>
+
+                            <div class="flex flex-col">
+                                <span class="text-[10px] font-black text-indigo-300 uppercase tracking-widest">Sua Parte</span>
+                                <span class="font-bold text-indigo-600">R$ ${perPerson.toFixed(2)}</span>
+                            </div>
+
+                            <div class="flex items-center -space-x-2">
+                                <div class="w-9 h-9 rounded-full bg-zinc-900 border-2 border-white flex items-center justify-center text-[10px] text-white font-black">EU</div>
+                                ${sub.dependents.map(d => `
+                                    <div class="w-9 h-9 rounded-full bg-zinc-100 border-2 border-white flex items-center justify-center text-[10px] text-zinc-500 font-black" title="${d.name}">
+                                        ${d.name.substring(0, 1).toUpperCase()}
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            <div class="flex items-center gap-1">
+                                <button onclick="openModal('${sub.id}')" class="p-3 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-50 rounded-2xl transition-all">
+                                    <i data-lucide="edit-3" class="w-5 h-5"></i>
+                                </button>
+                                <button onclick="deleteSubscription('${sub.id}')" class="p-3 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-2xl transition-all">
+                                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    listContainer.appendChild(item);
+                });
+                lucide.createIcons();
+            }
+            updateStats();
+            localStorage.setItem('divide_data', JSON.stringify(subscriptions));
+        }
+
+        function openModal(id = null) {
+            editingId = id;
+            document.getElementById('sub-logo-file').value = ''; // Reset file input
+            if (id) {
+                const sub = subscriptions.find(s => s.id === id);
+                modalTitle.innerText = 'Editar';
+                subName.value = sub.name;
+                subPrice.value = sub.price;
+                subCategory.value = sub.category;
+                subLogo.value = sub.logoUrl && !sub.logoUrl.startsWith('data:') ? sub.logoUrl : '';
+                updateLogoPreview(sub.logoUrl || '');
+                tempDependents = [...sub.dependents];
+            } else {
+                modalTitle.innerText = 'Novo Serviço';
+                subName.value = '';
+                subPrice.value = '';
+                subCategory.value = 'Streaming';
+                subLogo.value = '';
+                updateLogoPreview('');
+                tempDependents = [];
+            }
+            renderTags();
+            initialState = getFormState();
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            const currentState = getFormState();
+            if (initialState !== currentState) {
+                if (!confirm('Você tem alterações não salvas. Deseja realmente sair?')) {
+                    return;
+                }
+            }
+            modal.classList.add('hidden');
+        }
+
+        function addDependent() {
+            const name = depName.value.trim();
+            if (name) {
+                tempDependents.push({ id: Date.now().toString(), name });
+                depName.value = '';
+                renderTags();
+            }
+        }
+
+        function removeDependent(id) {
+            tempDependents = tempDependents.filter(d => d.id !== id);
+            renderTags();
+        }
+
+        function renderTags() {
+            depTags.innerHTML = '';
+            tempDependents.forEach(d => {
+                const tag = document.createElement('div');
+                tag.className = 'flex items-center gap-2 px-4 py-2 bg-zinc-50 text-zinc-600 rounded-full text-xs font-black border border-zinc-100';
+                tag.innerHTML = `
+                    ${d.name}
+                    <button onclick="removeDependent('${d.id}')" class="hover:text-red-500">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                `;
+                depTags.appendChild(tag);
+            });
+            lucide.createIcons();
+        }
+
+        function saveSubscription() {
+            const name = subName.value.trim();
+            const price = parseFloat(subPrice.value);
+            if (!name || isNaN(price)) return;
+
+            const subData = {
+                id: editingId || Date.now().toString(),
+                name,
+                price,
+                category: subCategory.value,
+                logoUrl: currentLogoData,
+                dependents: tempDependents
+            };
+
+            if (editingId) {
+                subscriptions = subscriptions.map(s => s.id === editingId ? subData : s);
+            } else {
+                subscriptions.push(subData);
+            }
+
+            closeModal();
+            renderList();
+        }
+
+        function deleteSubscription(id) {
+            if (confirm('Deseja excluir esta assinatura?')) {
+                subscriptions = subscriptions.filter(s => s.id !== id);
+                renderList();
+            }
+        }
+
+        // Initial Render
+        renderList();
+
+        // PWA Logic
+        let deferredPrompt;
+        const installBanner = document.getElementById('install-banner');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            // Prevent Chrome 67 and earlier from automatically showing the prompt
+            e.preventDefault();
+            // Stash the event so it can be triggered later.
+            deferredPrompt = e;
+            // Update UI notify the user they can install the PWA
+            installBanner.classList.remove('hidden');
+        });
+
+        function triggerInstall() {
+            if (!deferredPrompt) return;
+            // Show the prompt
+            deferredPrompt.prompt();
+            // Wait for the user to respond to the prompt
+            deferredPrompt.userChoice.then((choiceResult) => {
+                if (choiceResult.outcome === 'accepted') {
+                    console.log('User accepted the install prompt');
+                } else {
+                    console.log('User dismissed the install prompt');
+                }
+                deferredPrompt = null;
+                installBanner.classList.add('hidden');
+            });
+        }
+
+        function dismissInstall() {
+            installBanner.classList.add('hidden');
+        }
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').then(registration => {
+                    console.log('SW registered: ', registration);
+                }).catch(registrationError => {
+                    console.log('SW registration failed: ', registrationError);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
+
